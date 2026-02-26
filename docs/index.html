@@ -25,18 +25,50 @@
             overflow: hidden;
         }
         aside {
-            width: 260px;
+            width: 280px;
             background: var(--sidebar);
             border-right: 1px solid #282828;
             display: flex;
             flex-direction: column;
         }
         aside h2 {
-            padding: 24px 20px;
+            padding: 24px 20px 12px;
             margin: 0;
-            font-size: 1.3rem;
+            font-size: 1.35rem;
             font-weight: 600;
             border-bottom: 1px solid #282828;
+        }
+        #artist-search {
+            margin: 12px 20px 8px;
+            width: calc(100% - 40px);
+            padding: 10px 14px;
+            background: #1f1f1f;
+            border: 1px solid #383838;
+            border-radius: 8px;
+            color: white;
+            font-size: 0.95rem;
+        }
+        .sort-controls {
+            display: flex;
+            gap: 8px;
+            padding: 0 20px 16px;
+        }
+        .sort-btn {
+            flex: 1;
+            padding: 9px 12px;
+            background: #282828;
+            color: #ccc;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .sort-btn.active {
+            background: var(--accent);
+            color: #000;
+            font-weight: 600;
         }
         #artist-list {
             list-style: none;
@@ -50,6 +82,7 @@
             cursor: pointer;
             color: var(--text-dim);
             transition: all 0.2s;
+            border-bottom: 1px solid #282828;
         }
         .artist-item:hover {
             background: rgba(255,255,255,0.05);
@@ -66,10 +99,32 @@
             padding: 32px 40px;
             overflow-y: auto;
         }
+        .header-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
         h1#view-title {
-            margin: 0 0 28px 0;
-            font-size: 2.1rem;
+            margin: 0;
+            font-size: 2.2rem;
             font-weight: 700;
+            flex-grow: 1;
+        }
+        .wiki-btn {
+            color: var(--accent);
+            font-size: 1.05rem;
+            font-weight: 600;
+            text-decoration: none;
+            padding: 8px 18px;
+            background: rgba(29,185,84,0.1);
+            border-radius: 8px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .wiki-btn:hover {
+            background: rgba(29,185,84,0.25);
         }
         .grid {
             display: grid;
@@ -84,7 +139,7 @@
             color: inherit;
             border: 1px solid #282828;
             transition: all 0.25s ease;
-            position: relative;
+            cursor: pointer;
         }
         .card:hover {
             transform: translateY(-6px);
@@ -92,25 +147,29 @@
             border-color: #444;
             box-shadow: 0 12px 32px rgba(0,0,0,0.4);
         }
-        .thumbnail-placeholder {
+        .video-wrapper {
             position: relative;
             padding-top: 56.25%; /* 16:9 */
             background: #000;
             overflow: hidden;
         }
-        .play-icon {
+        .play-overlay {
             position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 4.5rem;
-            color: rgba(255,255,255,0.35);
-            pointer-events: none;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.35);
+            transition: all 0.3s;
+        }
+        .play-icon {
+            font-size: 5rem;
+            color: rgba(255,255,255,0.75);
             transition: all 0.3s;
         }
         .card:hover .play-icon {
-            color: rgba(29, 185, 84, 0.7);
-            transform: translate(-50%, -50%) scale(1.15);
+            color: var(--accent);
+            transform: scale(1.12);
         }
         .card-content {
             padding: 16px 18px;
@@ -128,7 +187,6 @@
             line-height: 1.4;
         }
         .btn {
-            display: inline-block;
             color: var(--accent);
             font-size: 0.85rem;
             font-weight: 600;
@@ -149,26 +207,34 @@
 <body>
 
 <aside>
-    <h2>Artists</h2>
+    <h2>Artists (2025–2026)</h2>
+    <input type="text" id="artist-search" placeholder="Search artists...">
+    <div class="sort-controls">
+        <button id="sort-alpha" class="sort-btn">A–Z</button>
+        <button id="sort-date" class="sort-btn active">Newest First</button>
+    </div>
     <ul id="artist-list"></ul>
 </aside>
 
 <main>
     <div id="status"></div>
-    <h1 id="view-title">Select an Artist</h1>
+    
+    <div class="header-row">
+        <h1 id="view-title">Select an Artist</h1>
+        <a id="wiki-btn" class="wiki-btn" href="#" target="_blank" style="display: none;">📖 Wikipedia</a>
+    </div>
+    
     <div id="video-grid" class="grid"></div>
 </main>
 
 <script>
     const API_URL = 'https://static-conf.vercel.app/go/playlist';
     let playlist = [];
-
-    // Possible JSON key variations
-    const KEYS = {
-        artist: ['artist', 'uploader', 'author', 'channel', 'name'],
-        title: ['title', 'track', 'subject', 'label'],
-        url: ['url', 'link', 'webpage_url', 'href']
-    };
+    let allArtists = [];
+    let currentSort = 'date';      // 'alpha' or 'date'
+    let currentSearch = '';
+    let currentSelected = '';
+    let debounceTimer = null;
 
     async function init() {
         const status = document.getElementById('status');
@@ -177,93 +243,180 @@
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
             const data = await res.json();
-            playlist = Array.isArray(data) ? data : (data.entries || data.items || data.results || []);
+            playlist = Array.isArray(data) ? data : (data.entries || data.items || []);
 
             if (playlist.length === 0) {
-                showError("JSON loaded but no entries found.");
+                showError("No data found in JSON.");
                 return;
             }
 
-            renderSidebar();
+            buildArtistsData();
+            setupEventListeners();
+            renderArtistList();
+            
+            // Auto-select newest artist
+            if (allArtists.length > 0) {
+                currentSelected = allArtists[0].name;
+                renderArtistList();
+                renderGrid(currentSelected);
+            }
         } catch (err) {
-            showError(`Failed to load data: ${err.message}<br>(Check console – CORS / network issue?)`);
+            showError(`Failed to load data: ${err.message}`);
             console.error(err);
         }
     }
 
-    function findKey(obj, possibilities) {
-        for (const key of possibilities) {
-            if (key in obj && obj[key]) return key;
-        }
-        return possibilities[0]; // fallback
-    }
+    function buildArtistsData() {
+        const artistMap = new Map();
+        playlist.forEach(item => {
+            const name = (item.name || '').trim();
+            if (!name) return;
 
-    function renderSidebar() {
-        const list = document.getElementById('artist-list');
-        const artistKey = findKey(playlist[0] || {}, KEYS.artist);
-
-        const artists = [...new Set(
-            playlist.map(item => (item[artistKey] || 'Unknown').trim())
-        )].sort();
-
-        artists.forEach(name => {
-            const li = document.createElement('li');
-            li.className = 'artist-item';
-            li.textContent = name;
-            li.onclick = () => {
-                document.querySelectorAll('.artist-item').forEach(el => el.classList.remove('active'));
-                li.classList.add('active');
-                renderGrid(name, artistKey);
-            };
-            list.appendChild(li);
+            if (!artistMap.has(name)) {
+                let dateStr = item.date || item.date_raw || '';
+                let ts = 0;
+                if (dateStr) {
+                    const d = new Date(dateStr);
+                    ts = isNaN(d.getTime()) ? 0 : d.getTime();
+                }
+                artistMap.set(name, {
+                    name: name,
+                    dateStr: dateStr,
+                    sortDate: ts,
+                    wiki_url: item.wiki_url || '',
+                    items: []
+                });
+            }
+            artistMap.get(name).items.push(item);
         });
 
-        // Auto-select first artist if list is not empty
-        if (artists.length > 0) {
-            list.children[0].click();
-        }
+        allArtists = Array.from(artistMap.values());
     }
 
-    function renderGrid(artistName, artistKey) {
-        const grid = document.getElementById('video-grid');
-        const titleKey = findKey(playlist[0] || {}, KEYS.title);
-        const urlKey  = findKey(playlist[0] || {}, KEYS.url);
+    function getFilteredAndSortedArtists() {
+        let filtered = allArtists.filter(a =>
+            a.name.toLowerCase().includes(currentSearch.toLowerCase())
+        );
 
-        document.getElementById('view-title').textContent = artistName || 'Unknown Artist';
+        if (currentSort === 'date') {
+            filtered = filtered.slice().sort((a, b) => b.sortDate - a.sortDate);
+        } else {
+            filtered.sort((a, b) => a.name.localeCompare(b.name));
+        }
+        return filtered;
+    }
+
+    function renderArtistList() {
+        const ul = document.getElementById('artist-list');
+        ul.innerHTML = '';
+        const fragment = document.createDocumentFragment();
+
+        const list = getFilteredAndSortedArtists();
+
+        list.forEach(artist => {
+            const li = document.createElement('li');
+            li.className = 'artist-item';
+            if (artist.name === currentSelected) li.classList.add('active');
+            li.textContent = artist.name;
+            li.onclick = () => {
+                currentSelected = artist.name;
+                renderArtistList();   // refresh active state
+                renderGrid(artist.name);
+            };
+            fragment.appendChild(li);
+        });
+
+        ul.appendChild(fragment);
+    }
+
+    function renderGrid(artistName) {
+        const grid = document.getElementById('video-grid');
+        const titleEl = document.getElementById('view-title');
+        const wikiBtn = document.getElementById('wiki-btn');
+
+        titleEl.textContent = artistName;
+
+        // Wikipedia button
+        const artistObj = allArtists.find(a => a.name === artistName);
+        if (artistObj && artistObj.wiki_url) {
+            wikiBtn.href = artistObj.wiki_url;
+            wikiBtn.style.display = 'inline-block';
+        } else {
+            wikiBtn.style.display = 'none';
+        }
 
         grid.innerHTML = '';
 
-        const filtered = playlist.filter(item => 
-            (item[artistKey] || '').trim() === artistName.trim()
-        );
+        if (!artistObj) return;
 
-        if (filtered.length === 0) {
-            grid.innerHTML = '<p style="color:#777; grid-column: 1 / -1; text-align:center; padding:60px 0;">No entries found for this artist.</p>';
+        // Sort items by date (newest first) – in case an artist has multiple entries
+        let items = artistObj.items.slice().sort((a, b) => {
+            const ta = a.date ? new Date(a.date).getTime() : 0;
+            const tb = b.date ? new Date(b.date).getTime() : 0;
+            return tb - ta;
+        });
+
+        if (items.length === 0) {
+            grid.innerHTML = '<p style="color:#777; grid-column:1/-1; text-align:center; padding:80px 0;">No entries.</p>';
             return;
         }
 
-        filtered.forEach(item => {
-            const card = document.createElement('a');
-            card.className = 'card';
-            card.href = item[urlKey] || item.youtube_search || '#';
-            card.target = '_blank';
-            card.rel = 'noopener noreferrer';
+        const fragment = document.createDocumentFragment();
 
-            const searchUrl = item.youtube_search || `https://www.youtube.com/results?search_query=${encodeURIComponent(item[artistKey] || artistName || '')}+official`;
+        items.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card';
+
+            const searchUrl = item.youtube_search ||
+                `https://www.youtube.com/results?search_query=${encodeURIComponent(item.name || artistName)}+official`;
 
             card.innerHTML = `
-                <div class="thumbnail-placeholder">
-                    <div class="play-icon">▶</div>
+                <div class="video-wrapper">
+                    <div class="play-overlay" onclick="window.open('${searchUrl}', '_blank')">
+                        <div class="play-icon">▶</div>
+                    </div>
                 </div>
                 <div class="card-content">
-                    <h3>${item[titleKey] || item.name || artistName || 'Untitled'}</h3>
-                    <div class="description">${item.description || ''}</div>
+                    <h3>${item.name || artistName}</h3>
+                    <div class="description">${item.description || ''} • ${item.date || ''}</div>
                     <div class="btn">Search on YouTube →</div>
                 </div>
             `;
 
-            grid.appendChild(card);
+            fragment.appendChild(card);
         });
+
+        grid.appendChild(fragment);
+    }
+
+    function setupEventListeners() {
+        // Search with debounce
+        const searchInput = document.getElementById('artist-search');
+        searchInput.addEventListener('input', () => {
+            currentSearch = searchInput.value.trim();
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                renderArtistList();
+            }, 180);
+        });
+
+        // Sort buttons
+        document.getElementById('sort-alpha').addEventListener('click', () => {
+            currentSort = 'alpha';
+            updateSortButtons();
+            renderArtistList();
+        });
+
+        document.getElementById('sort-date').addEventListener('click', () => {
+            currentSort = 'date';
+            updateSortButtons();
+            renderArtistList();
+        });
+    }
+
+    function updateSortButtons() {
+        document.getElementById('sort-alpha').classList.toggle('active', currentSort === 'alpha');
+        document.getElementById('sort-date').classList.toggle('active', currentSort === 'date');
     }
 
     function showError(msg) {
@@ -272,6 +425,7 @@
         status.style.display = 'block';
     }
 
+    // Start
     init();
 </script>
 </body>
