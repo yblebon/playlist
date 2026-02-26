@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dynamic Artist Explorer</title>
+    <style>
+        :root { --bg: #0c0c0c; --sidebar: #121212; --accent: #1db954; --text: #fff; --text-dim: #b3b3b3; }
+        body { margin: 0; font-family: sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; }
+        aside { width: 260px; background: var(--sidebar); border-right: 1px solid #282828; display: flex; flex-direction: column; }
+        aside h2 { padding: 20px; margin: 0; font-size: 1.2rem; border-bottom: 1px solid #282828; }
+        #artist-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex-grow: 1; }
+        .artist-item { padding: 12px 20px; cursor: pointer; color: var(--text-dim); transition: 0.2s; }
+        .artist-item:hover { background: rgba(255,255,255,0.05); color: #fff; }
+        .artist-item.active { color: var(--accent); background: rgba(29, 185, 84, 0.1); border-left: 4px solid var(--accent); }
+        main { flex-grow: 1; padding: 40px; overflow-y: auto; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .card { background: #181818; padding: 20px; border-radius: 8px; text-decoration: none; color: inherit; border: 1px solid #282828; transition: 0.2s; }
+        .card:hover { transform: translateY(-5px); background: #282828; }
+        .card h3 { margin: 0 0 10px 0; font-size: 1rem; }
+        .btn { color: var(--accent); font-weight: bold; font-size: 0.8rem; }
+        #status { padding: 20px; color: #ffae00; background: rgba(255,174,0,0.1); border-radius: 5px; margin-bottom: 20px; display: none; }
+    </style>
+</head>
+<body>
+
+<aside>
+    <h2>Artists</h2>
+    <ul id="artist-list"></ul>
+</aside>
+
+<main>
+    <div id="status"></div>
+    <h1 id="view-title">Select an Artist</h1>
+    <div id="video-grid" class="grid"></div>
+</main>
+
+<script>
+    const API_URL = 'https://static-conf.vercel.app/go/playlist';
+    let playlist = [];
+    
+    // Mapping of possible JSON keys
+    const KEYS = {
+        artist: ['artist', 'uploader', 'author', 'channel', 'name'],
+        title: ['title', 'track', 'subject', 'label'],
+        url: ['url', 'link', 'webpage_url', 'href']
+    };
+
+    async function init() {
+        const status = document.getElementById('status');
+        try {
+            const res = await fetch(API_URL, { redirect: 'follow' });
+            if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
+            
+            const data = await res.json();
+            
+            // Handle cases where data is wrapped in an object like { "entries": [...] }
+            playlist = Array.isArray(data) ? data : (data.entries || data.items || []);
+            
+            if (playlist.length === 0) {
+                showError("The JSON loaded, but the list is empty.");
+                return;
+            }
+
+            renderSidebar();
+        } catch (e) {
+            showError(`Error: ${e.message}. (Check console for CORS details)`);
+        }
+    }
+
+    function findKey(obj, possibilities) {
+        return possibilities.find(key => key in obj) || possibilities[0];
+    }
+
+    function renderSidebar() {
+        const list = document.getElementById('artist-list');
+        const artistKey = findKey(playlist[0], KEYS.artist);
+        
+        const artists = [...new Set(playlist.map(item => item[artistKey] || 'Unknown'))].sort();
+
+        artists.forEach(name => {
+            const li = document.createElement('li');
+            li.className = 'artist-item';
+            li.textContent = name;
+            li.onclick = () => {
+                document.querySelectorAll('.artist-item').forEach(el => el.classList.remove('active'));
+                li.classList.add('active');
+                renderGrid(name, artistKey);
+            };
+            list.appendChild(li);
+        });
+    }
+
+    function renderGrid(artistName, artistKey) {
+        const grid = document.getElementById('video-grid');
+        const titleKey = findKey(playlist[0], KEYS.title);
+        const urlKey = findKey(playlist[0], KEYS.url);
+        
+        document.getElementById('view-title').textContent = artistName;
+        grid.innerHTML = '';
+
+        const filtered = playlist.filter(item => item[artistKey] === artistName);
+
+        filtered.forEach(item => {
+            const card = document.createElement('a');
+            card.className = 'card';
+            card.href = item[urlKey] || '#';
+            card.target = '_blank';
+            card.innerHTML = `
+                <h3>${item[titleKey] || 'Untitled'}</h3>
+                <div class="btn">WATCH ON YOUTUBE →</div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    function showError(msg) {
+        const status = document.getElementById('status');
+        status.style.display = 'block';
+        status.innerHTML = `<strong>Notice:</strong> ${msg}`;
+    }
+
+    init();
+</script>
+</body>
+</html>
