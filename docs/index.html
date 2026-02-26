@@ -2,23 +2,148 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Dynamic Artist Explorer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Artist Explorer – 2025/2026 Music Losses</title>
     <style>
-        :root { --bg: #0c0c0c; --sidebar: #121212; --accent: #1db954; --text: #fff; --text-dim: #b3b3b3; }
-        body { margin: 0; font-family: sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; }
-        aside { width: 260px; background: var(--sidebar); border-right: 1px solid #282828; display: flex; flex-direction: column; }
-        aside h2 { padding: 20px; margin: 0; font-size: 1.2rem; border-bottom: 1px solid #282828; }
-        #artist-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex-grow: 1; }
-        .artist-item { padding: 12px 20px; cursor: pointer; color: var(--text-dim); transition: 0.2s; }
-        .artist-item:hover { background: rgba(255,255,255,0.05); color: #fff; }
-        .artist-item.active { color: var(--accent); background: rgba(29, 185, 84, 0.1); border-left: 4px solid var(--accent); }
-        main { flex-grow: 1; padding: 40px; overflow-y: auto; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
-        .card { background: #181818; padding: 20px; border-radius: 8px; text-decoration: none; color: inherit; border: 1px solid #282828; transition: 0.2s; }
-        .card:hover { transform: translateY(-5px); background: #282828; }
-        .card h3 { margin: 0 0 10px 0; font-size: 1rem; }
-        .btn { color: var(--accent); font-weight: bold; font-size: 0.8rem; }
-        #status { padding: 20px; color: #ffae00; background: rgba(255,174,0,0.1); border-radius: 5px; margin-bottom: 20px; display: none; }
+        :root {
+            --bg: #0c0c0c;
+            --sidebar: #121212;
+            --accent: #1db954;
+            --text: #ffffff;
+            --text-dim: #b3b3b3;
+            --card-bg: #181818;
+            --card-hover: #282828;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+        aside {
+            width: 260px;
+            background: var(--sidebar);
+            border-right: 1px solid #282828;
+            display: flex;
+            flex-direction: column;
+        }
+        aside h2 {
+            padding: 24px 20px;
+            margin: 0;
+            font-size: 1.3rem;
+            font-weight: 600;
+            border-bottom: 1px solid #282828;
+        }
+        #artist-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+        .artist-item {
+            padding: 14px 20px;
+            cursor: pointer;
+            color: var(--text-dim);
+            transition: all 0.2s;
+        }
+        .artist-item:hover {
+            background: rgba(255,255,255,0.05);
+            color: white;
+        }
+        .artist-item.active {
+            color: var(--accent);
+            background: rgba(29, 185, 84, 0.12);
+            border-left: 4px solid var(--accent);
+            font-weight: 500;
+        }
+        main {
+            flex-grow: 1;
+            padding: 32px 40px;
+            overflow-y: auto;
+        }
+        h1#view-title {
+            margin: 0 0 28px 0;
+            font-size: 2.1rem;
+            font-weight: 700;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 24px;
+        }
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            overflow: hidden;
+            text-decoration: none;
+            color: inherit;
+            border: 1px solid #282828;
+            transition: all 0.25s ease;
+            position: relative;
+        }
+        .card:hover {
+            transform: translateY(-6px);
+            background: var(--card-hover);
+            border-color: #444;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+        }
+        .thumbnail-placeholder {
+            position: relative;
+            padding-top: 56.25%; /* 16:9 */
+            background: #000;
+            overflow: hidden;
+        }
+        .play-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 4.5rem;
+            color: rgba(255,255,255,0.35);
+            pointer-events: none;
+            transition: all 0.3s;
+        }
+        .card:hover .play-icon {
+            color: rgba(29, 185, 84, 0.7);
+            transform: translate(-50%, -50%) scale(1.15);
+        }
+        .card-content {
+            padding: 16px 18px;
+        }
+        .card h3 {
+            margin: 0 0 8px 0;
+            font-size: 1.05rem;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+        .card .description {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+            margin: 0 0 12px 0;
+            line-height: 1.4;
+        }
+        .btn {
+            display: inline-block;
+            color: var(--accent);
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        #status {
+            padding: 16px 20px;
+            color: #ffae00;
+            background: rgba(255,174,0,0.08);
+            border: 1px solid rgba(255,174,0,0.2);
+            border-radius: 8px;
+            margin-bottom: 24px;
+            display: none;
+        }
     </style>
 </head>
 <body>
@@ -37,8 +162,8 @@
 <script>
     const API_URL = 'https://static-conf.vercel.app/go/playlist';
     let playlist = [];
-    
-    // Mapping of possible JSON keys
+
+    // Possible JSON key variations
     const KEYS = {
         artist: ['artist', 'uploader', 'author', 'channel', 'name'],
         title: ['title', 'track', 'subject', 'label'],
@@ -49,33 +174,37 @@
         const status = document.getElementById('status');
         try {
             const res = await fetch(API_URL, { redirect: 'follow' });
-            if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
-            
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
             const data = await res.json();
-            
-            // Handle cases where data is wrapped in an object like { "entries": [...] }
-            playlist = Array.isArray(data) ? data : (data.entries || data.items || []);
-            
+            playlist = Array.isArray(data) ? data : (data.entries || data.items || data.results || []);
+
             if (playlist.length === 0) {
-                showError("The JSON loaded, but the list is empty.");
+                showError("JSON loaded but no entries found.");
                 return;
             }
 
             renderSidebar();
-        } catch (e) {
-            showError(`Error: ${e.message}. (Check console for CORS details)`);
+        } catch (err) {
+            showError(`Failed to load data: ${err.message}<br>(Check console – CORS / network issue?)`);
+            console.error(err);
         }
     }
 
     function findKey(obj, possibilities) {
-        return possibilities.find(key => key in obj) || possibilities[0];
+        for (const key of possibilities) {
+            if (key in obj && obj[key]) return key;
+        }
+        return possibilities[0]; // fallback
     }
 
     function renderSidebar() {
         const list = document.getElementById('artist-list');
-        const artistKey = findKey(playlist[0], KEYS.artist);
-        
-        const artists = [...new Set(playlist.map(item => item[artistKey] || 'Unknown'))].sort();
+        const artistKey = findKey(playlist[0] || {}, KEYS.artist);
+
+        const artists = [...new Set(
+            playlist.map(item => (item[artistKey] || 'Unknown').trim())
+        )].sort();
 
         artists.forEach(name => {
             const li = document.createElement('li');
@@ -88,35 +217,59 @@
             };
             list.appendChild(li);
         });
+
+        // Auto-select first artist if list is not empty
+        if (artists.length > 0) {
+            list.children[0].click();
+        }
     }
 
     function renderGrid(artistName, artistKey) {
         const grid = document.getElementById('video-grid');
-        const titleKey = findKey(playlist[0], KEYS.title);
-        const urlKey = findKey(playlist[0], KEYS.url);
-        
-        document.getElementById('view-title').textContent = artistName;
+        const titleKey = findKey(playlist[0] || {}, KEYS.title);
+        const urlKey  = findKey(playlist[0] || {}, KEYS.url);
+
+        document.getElementById('view-title').textContent = artistName || 'Unknown Artist';
+
         grid.innerHTML = '';
 
-        const filtered = playlist.filter(item => item[artistKey] === artistName);
+        const filtered = playlist.filter(item => 
+            (item[artistKey] || '').trim() === artistName.trim()
+        );
+
+        if (filtered.length === 0) {
+            grid.innerHTML = '<p style="color:#777; grid-column: 1 / -1; text-align:center; padding:60px 0;">No entries found for this artist.</p>';
+            return;
+        }
 
         filtered.forEach(item => {
             const card = document.createElement('a');
             card.className = 'card';
-            card.href = item[urlKey] || '#';
+            card.href = item[urlKey] || item.youtube_search || '#';
             card.target = '_blank';
+            card.rel = 'noopener noreferrer';
+
+            const searchUrl = item.youtube_search || `https://www.youtube.com/results?search_query=${encodeURIComponent(item[artistKey] || artistName || '')}+official`;
+
             card.innerHTML = `
-                <h3>${item[titleKey] || 'Untitled'}</h3>
-                <div class="btn">WATCH ON YOUTUBE →</div>
+                <div class="thumbnail-placeholder">
+                    <div class="play-icon">▶</div>
+                </div>
+                <div class="card-content">
+                    <h3>${item[titleKey] || item.name || artistName || 'Untitled'}</h3>
+                    <div class="description">${item.description || ''}</div>
+                    <div class="btn">Search on YouTube →</div>
+                </div>
             `;
+
             grid.appendChild(card);
         });
     }
 
     function showError(msg) {
         const status = document.getElementById('status');
-        status.style.display = 'block';
         status.innerHTML = `<strong>Notice:</strong> ${msg}`;
+        status.style.display = 'block';
     }
 
     init();
